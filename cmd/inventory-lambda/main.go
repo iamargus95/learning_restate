@@ -1,0 +1,21 @@
+package main
+
+import (
+	"log"
+
+	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/iamargus95/learning_restate/internal/inventory"
+	restate "github.com/restatedev/sdk-go"
+	"github.com/restatedev/sdk-go/server"
+)
+
+func main() {
+	handler, err := server.NewRestate().
+		Bind(restate.Reflect(inventory.Inventory{})).
+		Bidirectional(false).
+		LambdaHandler()
+	if err != nil {
+		log.Fatal(err)
+	}
+	lambda.Start(handler)
+}
