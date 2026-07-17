@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Restate Go checkout microservices deployed as AWS Lambda functions
+
+Globals:
+  Function:
+    Runtime: provided.al2023
+    Handler: bootstrap
+    Architectures:
+      - arm64
+    MemorySize: 256
+    Timeout: 30
+    Tracing: Active
+
+Resources:
+  InventoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Restate Inventory virtual object
+      CodeUri: .
+    Metadata:
+      BuildMethod: makefile
+
+  OrderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Restate Order workflow and Notification service
+      CodeUri: .
+    Metadata:
+      BuildMethod: makefile
+
+  PaymentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Restate Payment virtual object
+      CodeUri: .
+    Metadata:
+      BuildMethod: makefile
+
+Outputs:
+  InventoryFunctionArn:
+    Value: !GetAtt InventoryFunction.Arn
+  OrderFunctionArn:
+    Value: !GetAtt OrderFunction.Arn
+  PaymentFunctionArn:
+    Value: !GetAtt PaymentFunction.Arn
+

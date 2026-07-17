@@ -30,3 +30,12 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Local development and generated deployment artifacts
+.DS_Store
+.cache/
+.aws-sam/
+build/
+dist/
+restate-data/
+*.zip
