@@ -52,7 +52,13 @@ Registration performs service discovery:
 
 - Inventory Lambda discovers `Inventory`.
 - Payment Lambda discovers `Payment`.
-- Order Lambda discovers `OrderWorkflow` and `Notification`.
+- Order Lambda discovers `OrderWorkflow`, `OrderEvents`, and `Notification`.
+
+For an event-driven AWS deployment, configure Restate's Kafka cluster for
+Amazon MSK or Confluent Cloud and point the same `orders.submitted.v1`
+subscription at `service://OrderEvents/OnOrderSubmitted`. Kafka invokes the
+Restate handler through the registered Lambda deployment; no Lambda event-source
+mapping or custom consumer is required.
 
 ## 5. Invoke and inspect
 
@@ -79,4 +85,3 @@ References:
 - [Restate AWS Lambda deployment](https://docs.restate.dev/services/deploy/lambda)
 - [Connecting AWS Lambda to Restate Cloud](https://docs.restate.dev/cloud/connecting-services)
 - [Restate service versioning](https://docs.restate.dev/services/versioning)
-

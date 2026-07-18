@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 const (
 	OrderStatusPending   = "pending"
 	OrderStatusCompleted = "completed"
@@ -61,4 +63,27 @@ type NotificationRequest struct {
 	CustomerID string `json:"customerId"`
 	OrderID    string `json:"orderId"`
 	Message    string `json:"message"`
+}
+
+// OrderSubmittedEvent is the versioned contract accepted from Kafka. Its
+// envelope follows the CloudEvents field naming convention while remaining a
+// plain JSON message, so no CloudEvents library is required by learners.
+type OrderSubmittedEvent struct {
+	SpecVersion string             `json:"specversion"`
+	Type        string             `json:"type"`
+	Source      string             `json:"source"`
+	ID          string             `json:"id"`
+	Time        time.Time          `json:"time"`
+	Subject     string             `json:"subject"`
+	Data        CreateOrderRequest `json:"data"`
+}
+
+const OrderSubmittedEventType = "com.example.checkout.order-submitted.v1"
+
+// OrderEventReceipt is persisted by the OrderEvents virtual object. It makes
+// event processing observable without exposing Kafka consumer internals.
+type OrderEventReceipt struct {
+	EventID string      `json:"eventId"`
+	OrderID string      `json:"orderId"`
+	Result  OrderResult `json:"result"`
 }

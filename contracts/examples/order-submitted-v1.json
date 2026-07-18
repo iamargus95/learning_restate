@@ -1,0 +1,14 @@
+{
+  "specversion": "1.0",
+  "type": "com.example.checkout.order-submitted.v1",
+  "source": "/examples/storefront",
+  "id": "event-1001",
+  "time": "2026-07-18T10:00:00Z",
+  "subject": "order-1001",
+  "data": {
+    "customerId": "customer-42",
+    "sku": "coffee-beans",
+    "quantity": 2,
+    "amountCents": 2400
+  }
+}

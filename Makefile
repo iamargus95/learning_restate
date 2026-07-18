@@ -1,7 +1,8 @@
 GO ?= go
-GOFILES := $(shell find cmd internal -type f -name '*.go')
+GOFILES := $(shell find cmd internal test -type f -name '*.go' 2>/dev/null)
 
-.PHONY: fmt fmt-check vet test build run build-lambdas package-lambdas clean \
+.PHONY: fmt fmt-check vet test test-contract test-integration build run infra-up infra-down \
+	setup-local publish-event build-lambdas package-lambdas clean \
 	build-InventoryFunction build-OrderFunction build-PaymentFunction
 
 fmt:
@@ -16,11 +17,30 @@ vet:
 test: fmt-check vet
 	$(GO) test ./...
 
+test-contract:
+	$(GO) test ./internal/contracts
+
+test-integration:
+	./scripts/test-integration.sh
+
 build:
 	$(GO) build ./cmd/local
 
 run:
 	$(GO) run ./cmd/local
+
+infra-up:
+	docker compose up -d --wait
+
+infra-down:
+	docker compose down
+
+setup-local:
+	docker compose exec -T redpanda rpk topic create orders.submitted.v1 --if-not-exists
+	$(GO) run ./cmd/local-setup
+
+publish-event:
+	$(GO) run ./cmd/event-publisher
 
 build-lambdas:
 	mkdir -p build/inventory build/order build/payment
