@@ -1,0 +1,7 @@
+# Docker generates a new container hostname on recreation. A stable Restate
+# node name is required to reopen the persisted /restate-data volume safely.
+node-name = "learning-restate-local"
+
+[[ingress.kafka-clusters]]
+name = "local-kafka"
+brokers = ["PLAINTEXT://redpanda:9092"]

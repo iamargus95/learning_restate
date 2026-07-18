@@ -3,6 +3,7 @@ package order
 import (
 	"fmt"
 
+	"github.com/iamargus95/learning_restate/internal/contracts"
 	"github.com/iamargus95/learning_restate/internal/domain"
 	restate "github.com/restatedev/sdk-go"
 )
@@ -63,19 +64,7 @@ func (OrderWorkflow) Run(ctx restate.WorkflowContext, req domain.CreateOrderRequ
 }
 
 func validateCreateOrder(req domain.CreateOrderRequest) error {
-	if req.CustomerID == "" {
-		return fmt.Errorf("customerId is required")
-	}
-	if req.SKU == "" {
-		return fmt.Errorf("sku is required")
-	}
-	if req.Quantity <= 0 {
-		return fmt.Errorf("quantity must be positive")
-	}
-	if req.AmountCents <= 0 {
-		return fmt.Errorf("amountCents must be positive")
-	}
-	return nil
+	return contracts.ValidateCreateOrder(req)
 }
 
 func (OrderWorkflow) Status(ctx restate.WorkflowSharedContext) (*domain.OrderResult, error) {

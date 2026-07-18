@@ -1,5 +1,9 @@
 # Learning and showcase path
 
+For the step-by-step, points-based onboarding course, use
+[`exercises/README.md`](../exercises/README.md). This document is the advanced
+follow-on backlog after completing that course.
+
 Each milestone should end with runnable code, tests, a short explanation of the
 failure being handled, and screenshots or traces from the Restate UI.
 
@@ -58,4 +62,3 @@ The final project should include:
 - Deployment and security documentation with no committed credentials.
 - Cost, scaling, concurrency, and operational trade-off notes.
 - A release tag linked to immutable Lambda and Restate deployment versions.
-

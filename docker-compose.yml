@@ -1,6 +1,32 @@
 services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.1.12
+    command:
+      - redpanda
+      - start
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr=internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr=internal://redpanda:8082,external://localhost:18082
+      - --rpc-addr=redpanda:33145
+      - --advertise-rpc-addr=redpanda:33145
+      - --mode=dev-container
+      - --smp=1
+    ports:
+      - "18082:18082"
+      - "19092:19092"
+      - "19644:9644"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health --exit-when-healthy"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
   restate:
     image: docker.restate.dev/restatedev/restate:latest
+    command: ["--config-file", "/etc/restate/restate.toml"]
     ports:
       - "8080:8080"
       - "9070:9070"
@@ -9,7 +35,11 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - restate-data:/restate-data
+      - ./config/restate.toml:/etc/restate/restate.toml:ro
+    depends_on:
+      redpanda:
+        condition: service_healthy
 
 volumes:
   restate-data:
-
+  redpanda-data:

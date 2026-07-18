@@ -1,79 +1,66 @@
-# Learning Restate with Go on AWS Lambda
+# Reference checkout microservice: Go, Restate, and Kafka
 
-> This is meant to be like Kubernetes from scratch, but for Restate. It is not a production-ready application, but rather a learning tool for understanding the Restate programming model and its Go SDK.
+This repository is a working, local-first reference microservice for Go
+developers who are new to [Restate](https://docs.restate.dev/). It models a
+checkout flow with durable orchestration, keyed state, compensation, event
+ingestion, service discovery, versioned contracts, and layered tests. AWS Lambda
+packaging is included, but an AWS account is not required for development.
 
-A hands-on repository for learning Restate's Go SDK by building durable,
-serverless microservices for AWS Lambda.
+## Architecture at a glance
 
-The sample application is a small checkout system split into independently
-deployable services:
+| Component | Restate type | Responsibility |
+| --- | --- | --- |
+| `OrderWorkflow` | Workflow | Runs checkout exactly once per order ID |
+| `Inventory` | Virtual Object | Serializes stock changes per SKU |
+| `Payment` | Virtual Object | Makes charge/refund idempotent per order |
+| `OrderEvents` | Virtual Object | Consumes ordered Kafka events per order key |
+| `Notification` | Basic Service | Demonstrates a replay-safe external side effect |
 
-| Service         | Restate type   | Responsibility                                      | AWS deployment   |
-| --------------- | -------------- | --------------------------------------------------- | ---------------- |
-| `OrderWorkflow` | Workflow       | Orchestrates checkout once per order ID             | Order Lambda     |
-| `Inventory`     | Virtual Object | Serializes stock updates per SKU                    | Inventory Lambda |
-| `Payment`       | Virtual Object | Makes charge/refund operations idempotent per order | Payment Lambda   |
-| `Notification`  | Basic Service  | Demonstrates durable asynchronous work              | Order Lambda     |
-
-All services run in one process during local development. On AWS they are
-packaged as three Lambda functions, while their implementation remains
-unchanged.
-
-## What this demonstrates
-
-- Durable execution and replay-safe side effects with `restate.Run`
-- Consistent state without a separate database for workflow/object state
-- Reliable request-response and one-way communication between services
-- Single-writer concurrency for inventory and payment keys
-- Exactly-once workflow execution for each order ID
-- Compensation by releasing inventory when charging fails
-- The different serving models required by HTTP/2 locally and Lambda on AWS
-- Immutable Lambda version registration with Restate
+Redpanda supplies a single-node, Kafka-compatible local broker. Restate consumes
+`orders.submitted.v1` directly and invokes `OrderEvents/OnOrderSubmitted`; there
+is no handwritten consumer loop or offset management. See the
+[architecture guide](docs/architecture.md) for the full request and event paths.
 
 ## Prerequisites
 
 - Go 1.25 or newer
 - Docker Desktop or another Docker-compatible runtime
-- The Restate CLI for deployment registration and inspection
-- Optional for AWS: AWS CLI and AWS SAM CLI
+- `curl`
+- Optional for AWS only: AWS CLI and AWS SAM CLI
 
-Install the Restate server and CLI with Homebrew:
+The Restate CLI is useful for exploration but is not required: the repository's
+`local-setup` command uses the Restate Admin API directly.
 
-```bash
-brew install restatedev/tap/restate-server restatedev/tap/restate
-```
+## Run the complete system locally
 
-## Run locally
-
-Start Restate:
+Start Restate and Redpanda:
 
 ```bash
-docker compose up -d
+make infra-up
 ```
 
-Start the Go endpoint in another terminal:
+Start the Go endpoint in a second terminal:
 
 ```bash
-go run ./cmd/local
+make run
 ```
 
-Register the endpoint:
+Discover the Go services, create the Kafka topic, and install the event
+subscription from a third terminal:
 
 ```bash
-restate deployments register http://localhost:9080
+make setup-local
 ```
 
-Seed inventory for a product:
+The setup is idempotent and safe to repeat during local development.
+
+### Try the synchronous HTTP path
 
 ```bash
 curl localhost:8080/Inventory/coffee-beans/Seed \
   --json '{"quantity":10}'
-```
 
-Start an order. The workflow key in this URL is the order ID:
-
-```bash
-curl localhost:8080/OrderWorkflow/order-1001/Run \
+curl localhost:8080/OrderWorkflow/order-http-1001/Run \
   --json '{
     "customerId":"customer-42",
     "sku":"coffee-beans",
@@ -82,67 +69,80 @@ curl localhost:8080/OrderWorkflow/order-1001/Run \
   }'
 ```
 
-Inspect the result and remaining stock:
+### Try the event-driven Kafka path
+
+The example event uses `order-1001` as both its Kafka key and event subject:
 
 ```bash
+make publish-event
+```
+
+Kafka delivery is asynchronous. Inspect its durable receipt and workflow:
+
+```bash
+curl localhost:8080/OrderEvents/order-1001/Get
 curl localhost:8080/OrderWorkflow/order-1001/Status
-curl localhost:8080/Inventory/coffee-beans/Get
 ```
 
-Open the Restate UI at [http://localhost:9070](http://localhost:9070) to
-inspect the workflow journal, service calls, state, retries, and deployments.
+Open [http://localhost:9070](http://localhost:9070) to inspect discovered
+services, journals, invocations, state, retries, and the Kafka subscription.
+Stop the infrastructure with `make infra-down`.
 
-## Useful commands
+## Tests
 
 ```bash
-make test             # Format-check, vet, and test all Go packages
-make build            # Build the local endpoint
-make build-lambdas    # Cross-compile all Lambda bootstrap binaries
-make package-lambdas  # Create zip files in dist/
-sam build             # Build the AWS SAM application
+make test              # formatting, vet, unit, and contract tests
+make test-contract     # strict order-submitted contract tests only
+make test-integration  # starts local infrastructure and tests HTTP + Kafka paths
 ```
+
+The integration suite requires Docker but no cloud credentials. It builds the
+service into a temporary directory, registers it, creates the subscription,
+uses unique order/SKU keys, and verifies state through Restate ingress. See the
+[testing strategy](docs/testing.md).
 
 ## Repository map
 
 ```text
 cmd/
-  local/              Local HTTP/2 endpoint containing every service
-  inventory-lambda/   Inventory Lambda entrypoint
-  order-lambda/       Order workflow and notification Lambda entrypoint
-  payment-lambda/     Payment Lambda entrypoint
+  local/              Local endpoint containing every service
+  local-setup/        Idempotent discovery and subscription bootstrap
+  event-publisher/    Standard-library Redpanda/Kafka REST producer
+  *-lambda/           AWS Lambda entrypoints
+config/               Local Restate Kafka configuration
+contracts/            Versioned JSON Schema and example events
+exercises/            Gamified developer onboarding track
 internal/
-  domain/             Requests, responses, and business status types
-  inventory/          Stateful stock virtual object
-  order/              Durable checkout workflow and notification service
-  payment/            Idempotent payment virtual object
-docs/
-  aws-deployment.md    AWS packaging, IAM, versioning, and registration
-  learning-path.md     Progressive exercises and showcase milestones
-template.yaml         AWS SAM infrastructure definition
+  contracts/          Strict boundary validation
+  domain/             Requests, events, responses, and status types
+  eventing/            Replaceable local publisher adapter
+  inventory/           Stateful stock virtual object
+  order/               Durable checkout workflow and notification service
+  orderevents/         Kafka-triggered order virtual object
+  payment/             Idempotent payment virtual object
+  restateadmin/        Small Admin API client for local discovery
+test/integration/      Full-stack HTTP and Kafka tests
+docs/                  Architecture, discovery, testing, and AWS guides
 ```
 
-## AWS architecture
+## Onboarding path
 
-Restate invokes these Lambda functions directly; API Gateway is not placed
-between Restate and the service handlers. Calls between handlers are routed
-through Restate so they inherit durable delivery and execution semantics.
+Start at [exercises/README.md](exercises/README.md). The course assumes strong Go
+skills and teaches Restate by asking developers to collect points and badges for
+observable behaviors: per-key serialization, durable replay, idempotency,
+contract enforcement, event delivery, compensation, and discovery.
 
-The Lambda entrypoints call `Bidirectional(false)` because Lambda uses a
-request-response execution model rather than the bidirectional HTTP/2 model
-used by the local endpoint. See [the AWS deployment guide](docs/aws-deployment.md)
-for packaging and registration.
+## AWS path
 
-## Learning path
+The same service implementations are bound to independent Lambda entrypoints.
+Restate invokes versioned Lambda functions directly; API Gateway is not required
+between Restate and a service handler. See [docs/aws-deployment.md](docs/aws-deployment.md).
+The local Redpanda broker can later be replaced by Amazon MSK or Confluent Cloud;
+the event contract and Restate handler remain unchanged.
 
-Start with the working checkout slice, then use the exercises in
-[docs/learning-path.md](docs/learning-path.md) to introduce failures, timers,
-signals, parallelism, AWS integrations, observability, and CI/CD one concept at
-a time.
+## Further reading
 
-## References
-
-- [Restate documentation](https://docs.restate.dev/)
-- [Go SDK documentation](https://docs.restate.dev/develop/go/services)
-- [Go serving and Lambda handlers](https://docs.restate.dev/develop/go/serving)
-- [AWS Lambda deployment](https://docs.restate.dev/services/deploy/lambda)
-- [Restate Go SDK](https://github.com/restatedev/sdk-go)
+- [Restate Go services](https://docs.restate.dev/develop/go/services)
+- [Restate Kafka ingress](https://docs.restate.dev/services/invocation/kafka)
+- [Restate service versioning and discovery](https://docs.restate.dev/services/versioning)
+- [Redpanda single-broker Docker setup](https://docs.redpanda.com/labs/docker-compose/single-broker/)

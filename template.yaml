@@ -24,7 +24,7 @@ Resources:
   OrderFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Description: Restate Order workflow and Notification service
+      Description: Restate Order workflow, Kafka event handler, and Notification service
       CodeUri: .
     Metadata:
       BuildMethod: makefile
@@ -44,4 +44,3 @@ Outputs:
     Value: !GetAtt OrderFunction.Arn
   PaymentFunctionArn:
     Value: !GetAtt PaymentFunction.Arn
-

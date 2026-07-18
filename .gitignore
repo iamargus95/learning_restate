@@ -37,5 +37,6 @@ go.work.sum
 .aws-sam/
 build/
 dist/
+/local
 restate-data/
 *.zip
